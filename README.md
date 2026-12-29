@@ -15,4 +15,4 @@ python3 -m http.server 8000
 
 To link straight to a scene, add `#low-tide` or `#morning-mist` to the address. Each scene also works on its own: `low-tide/index.html`, `morning-mist/index.html`.
 
-Sound starts the first time you drag.
+In Low Tide, sound starts the first time you drag. Morning Mist has a very quiet brook in the background: it starts with your first click, tap or key press (browsers don't allow it sooner), and the button at the bottom right turns it off. To change how loud it is, edit `WATER` in `morning-mist/index.html`.

@@ -46,6 +46,8 @@ tabs.forEach((t,i)=>{
   t.onclick=()=>show(i);
   t.onkeydown=e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();const j=(i+d+tabs.length)%tabs.length;show(j);tabs[j].focus()};
 });
+// a click or key out here also lets the scene on show start its sound
+for(const k of['pointerup','keydown'])addEventListener(k,()=>{if(panes[now].dataset.ready)panes[now].contentWindow.postMessage('wake','*')});
 addEventListener('hashchange',()=>show(fromHash()));
 show(fromHash());
 </script>

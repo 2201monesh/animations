@@ -7,8 +7,11 @@ html,body{margin:0;height:100%;background:#F1EADB;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 #msg{position:fixed;inset:0;display:none;place-items:center;font:17px/1.5 Georgia,serif;color:#4b4a55;padding:24px;text-align:center}
+#snd{all:unset;position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:44px;height:44px;display:grid;place-items:center;color:#45434F;opacity:.55;cursor:pointer;transition:opacity .3s;-webkit-tap-highlight-color:transparent}
+#snd:hover{opacity:1}#snd:focus-visible{opacity:1;outline:2px solid #45434F;border-radius:6px}#snd[aria-pressed=true] .x,#snd[aria-pressed=false] .w{display:none}
 </style></head><body>
 <canvas id="c" role="img" aria-label="A painted mountain valley full of mist. Drag to part it and reveal a lake garden."></canvas>
+<button id="snd" type="button" aria-label="Sound" aria-pressed="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="w" d="M15.500 9.200c1.500 1.600 1.500 4 0 5.600M18.200 6.800c2.800 3 2.800 7.400 0 10.400"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
 <div id="msg">This painting needs WebGL2, which this browser does not have switched on.</div>
 <script>
 {
@@ -351,23 +354,48 @@ function air(ac,out){const len=ac.sampleRate*4,b=ac.createBuffer(2,len,ac.sample
   const mk=(f,q,type)=>{const s=ac.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=3.75;const F=ac.createBiquadFilter();F.type=type;F.frequency.value=f;F.Q.value=q;const g=ac.createGain();g.gain.value=0;s.connect(F).connect(g).connect(out);s.start(0,Math.random()*3);return{F,g}};return{low:mk(260,.4,'lowpass'),fall:mk(2300,.45,'bandpass'),hiss:mk(5600,.6,'bandpass')}}
 function chirp(ac,out,t,v,f0){const n=3+Math.floor(Math.random()*3);for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),a=t+i*.135;o.type='sine';o.frequency.setValueAtTime(f0*(1+.1*(i%2)),a);o.frequency.exponentialRampToValueAtTime(f0*1.28,a+.045);o.frequency.exponentialRampToValueAtTime(f0*.93,a+.095);g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(v,a+.02);g.gain.exponentialRampToValueAtTime(.0001,a+.11);o.connect(g).connect(out);o.start(a);o.stop(a+.13)}}
 function bell(ac,out,t,v){for(const[m,k,d]of[[1,1,3.4],[2.01,.42,2.4],[2.98,.22,1.6],[4.2,.1,.9]]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=392*m;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*k,t+.012);g.gain.exponentialRampToValueAtTime(.00005,t+d);o.connect(g).connect(out);o.start(t);o.stop(t+d+.05)}}
-const levels=(e,o)=>[.05+e*.05,.007+o*.024,.0015+o*.004+e*.006];
-window.LT.sound=async(en,op)=>{const sr=48000,ac=new OfflineAudioContext(2,sr*LOOP,sr),m=ac.createGain();m.connect(ac.destination);const s=air(ac,m);['low','fall','hiss'].forEach((k,j)=>s[k].g.gain.setValueCurveAtTime(Float32Array.from(en,(e,i)=>levels(e,op[i])[j]),0,LOOP));bell(ac,m,8.2,.020);for(const[t,f]of[[5.6,3300],[7.4,2900],[9.3,3500],[10.6,3050],[12.4,3300]])chirp(ac,m,t,.011,f);m.gain.setValueAtTime(0,0);m.gain.linearRampToValueAtTime(1.7,.35);m.gain.setValueAtTime(1.7,LOOP-.45);m.gain.linearRampToValueAtTime(0,LOOP);return ac.startRendering()};
+/* The brook under everything: a 30 s loop built from its physics. Each trapped air bubble rings at its own pitch, rises a little and dies away
+   (small ones quicker), over a low wash of moving water. Everything wraps around the end of the loop, so there is no seam. Built in slices so the picture never stutters. */
+const TW=Math.PI*2,BROOK={sr:32000,n:960000,ch:null};
+function*brook(){const{sr,n}=BROOK;let q=20261;const R=()=>(q=(q*1664525+1013904223)>>>0)/4294967296,ch=[new Float32Array(n),new Float32Array(n)],w=new Float32Array(n);
+  const a=1-Math.exp(-TW*950/sr),h=1-Math.exp(-TW*280/sr);
+  for(const d of ch){for(let i=0;i<n;i++){w[i]=R()*2-1;if(!(i&8191))yield}let l=0,m=0,b=0;for(let j=-sr;j<n;j++){const i=(j+n)%n;l+=a*(w[i]-l);m+=a*(l-m);b+=h*(m-b);if(j>=0){const u=TW*j/n;d[j]=(m-b)*(1+.22*Math.sin(3*u+1)+.16*Math.sin(7*u))}if(!(j&8191))yield}}
+  for(let k=0;k<2900;k++){let t;do t=R();while(R()>.62+.22*Math.sin(TW*5*t)+.16*Math.sin(TW*11*t+2));
+    const f=380*Math.pow(5.2,Math.pow(R(),1.25)),dec=.10*f+.0006*Math.pow(f,1.5),v=(.05+.34*Math.pow(R(),5))*Math.pow(420/f,.45),rise=dec*(.04+.10*R()),pan=.2+.6*R(),L=v*Math.cos(pan*Math.PI/2),Q=v*Math.sin(pan*Math.PI/2),len=Math.min(sr*.25,6.5/dec*sr)|0,s0=t*n|0;let ph=0;
+    for(let i=0;i<len;i++){const x=i/sr;ph+=TW*f*(1+rise*x)/sr;const y=Math.sin(ph)*Math.exp(-dec*x)*(1-Math.exp(-x*420)),j=(s0+i)%n;ch[0][j]+=y*L;ch[1][j]+=y*Q}
+    if(!(k&7))yield}
+  let e=0;for(const d of ch)for(let i=0;i<n;i++)e+=d[i]*d[i];const g=.1/Math.sqrt(e/(2*n));for(const d of ch)for(let i=0;i<n;i++)d[i]*=g;BROOK.ch=ch}
+function water(ac,out){const b=ac.createBuffer(2,BROOK.n,BROOK.sr);BROOK.ch.forEach((d,c)=>b.copyToChannel(d,c));const s=ac.createBufferSource(),F=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;s.loop=true;F.type='lowpass';F.frequency.value=1300;F.Q.value=.3;g.gain.value=0;s.connect(F).connect(g).connect(out);s.start();return{F,g}}
+const WATER=.13; // how loud the brook is
+const levels=(e,o)=>[.018+e*.07,.007+o*.024,.0015+o*.004+e*.006];
+window.LT.audio={brook,BROOK,water,air,levels,WATER};
+window.LT.sound=async(en,op)=>{const sr=48000,ac=new OfflineAudioContext(2,sr*LOOP,sr),m=ac.createGain();m.connect(ac.destination);const s=air(ac,m);['low','fall','hiss'].forEach((k,j)=>s[k].g.gain.setValueCurveAtTime(Float32Array.from(en,(e,i)=>levels(e,op[i])[j]),0,LOOP));for(const _ of brook());const W=water(ac,m);W.g.gain.value=WATER;bell(ac,m,8.2,.020);for(const[t,f]of[[5.6,3300],[7.4,2900],[9.3,3500],[10.6,3050],[12.4,3300]])chirp(ac,m,t,.011,f);m.gain.setValueAtTime(0,0);m.gain.linearRampToValueAtTime(1.7,.35);m.gain.setValueAtTime(1.7,LOOP-.45);m.gain.linearRampToValueAtTime(0,LOOP);return ac.startRendering()};
 /* ───────── live page ───────── */
 if(REC){size(1080,1080)}else{
   let dpr=Math.min(devicePixelRatio||1,2),mode='film',t0=performance.now(),last=t0,ptr=null,idle=0,ac=null,snd=null,slow=0,fr=0,tl=0,film0=0,acc=0;
   let fw=0,fh=0;const fit=()=>{fw=innerWidth;fh=innerHeight;size(Math.round(innerWidth*dpr),Math.round(innerHeight*dpr))};fit();addEventListener('resize',fit);
   const pos=e=>[(e.clientX-innerWidth/2)/Math.min(innerWidth,innerHeight)*1080,-(e.clientY-innerHeight/2)/Math.min(innerWidth,innerHeight)*1080];
-  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const w=unproject(...pos(e));mode='hand';ptr={p:pos(e),x:w[0],z:w[2]};S.x=w[0];S.z=w[2];S.vx=S.vz=0;S.grab=1;if(!ac){try{ac=new AudioContext();const m=ac.createGain();m.gain.value=1.5;m.connect(ac.destination);snd=air(ac,m);snd.m=m}catch(_){}}ac?.resume?.()});
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const w=unproject(...pos(e));mode='hand';ptr={p:pos(e),x:w[0],z:w[2]};S.x=w[0];S.z=w[2];S.vx=S.vz=0;S.grab=1});
   cv.addEventListener('pointermove',e=>{if(!ptr)return;ptr.p=pos(e);const w=unproject(...ptr.p);ptr.x=w[0];ptr.z=w[2]});
   const up=()=>{if(ptr)S.tail=.35;ptr=null;idle=0};let tx=0,tz=0;cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // sound: browsers allow it from the first click, tap or key; the button turns it off
+  const sb=document.getElementById('snd');let quiet=false,hush=false;try{quiet=localStorage.getItem('mist-quiet')==='1'}catch(_){}
+  const vol=()=>{if(snd)snd.m.gain.setTargetAtTime(quiet||hush?0:1.5,ac.currentTime,hush?.12:.35)},label=()=>{sb.setAttribute('aria-pressed',!quiet);sb.title=quiet?'Turn sound on':'Turn sound off'};label();
+  const wake=()=>{if(off||quiet)return;if(!ac){try{ac=new AudioContext();const m=ac.createGain();m.gain.value=0;m.connect(ac.destination);snd=air(ac,m);snd.m=m;vol()}catch(_){return}}if(ac.state!=='running')ac.resume().catch(()=>{})};
+  for(const k of['pointerdown','pointerup','keydown'])addEventListener(k,e=>{if(!sb.contains(e.target))wake()});
+  sb.onclick=()=>{quiet=!quiet;try{localStorage.setItem('mist-quiet',quiet?'1':'0')}catch(_){}label();wake();vol()};
+  setInterval(()=>{const h=performance.now()-last>1500;if(h!==hush){hush=h;vol()}},500); // fade away when the page is not being drawn
+  const making=brook();let made=false;
   // the gallery page pauses whichever scene is not on show
-  let off=false;addEventListener('message',e=>{if(e.source!==parent||parent===window)return;if(e.data==='pause'&&!off){off=true;up();ac?.suspend?.()}else if(e.data==='play'&&off){off=false;last=performance.now();ac?.resume?.();requestAnimationFrame(frame)}});
+  let off=false;addEventListener('message',e=>{if(e.source!==parent||parent===window)return;if(e.data==='wake')return wake();if(e.data==='pause'&&!off){off=true;up();ac?.suspend?.()}else if(e.data==='play'&&off){off=false;last=performance.now();requestAnimationFrame(frame)}if(e.data==='play')wake()});
   const frame=n=>{if(off)return;if(fw!==innerWidth||fh!==innerHeight)fit();const dt=Math.min((n-last)/1000,.05);last=n;const T=(n-t0)/1000;tl+=dt;const paint=still?1:clamp(T/2.6);
     if(mode==='film'){if(!still){film0+=dt*(T>1.6?1:0);if(film0>=LOOP)film0-=LOOP;filmTo(film0);tl=film0}}
     else{if(ptr){tx=ptr.x;tz=ptr.z}else if(S.grab&&(S.tail-=dt)<=0)S.grab=0;acc+=dt;while(acc>=DT-1e-4){acc-=DT;if(S.grab){let dx=(tx-S.x)*Math.min(1,DT*11),dz=(tz-S.z)*Math.min(1,DT*11);const l=Math.hypot(dx,dz),mx=6.5*DT;if(l>mx){dx*=mx/l;dz*=mx/l}S.vx=dx/DT;S.vz=dz/DT;S.x+=dx;S.z+=dz}step(DT)}
       const q=S.touch;if(ptr)S.touch=[ptr.p[0],ptr.p[1],Math.min(1,q[2]+dt*6),mix(q[3],.9,.2)];else{S.touch=[q[0],q[1],Math.max(0,q[2]-dt*2.2),mix(q[3],1.05,.1)];idle+=dt;if(idle>20&&!still){mode='film';film0=0;simT=0;reset()}}}
+    if(!made&&T>2.7){const z=performance.now();while(!made&&performance.now()-z<2.5)made=making.next().done}
+    if(snd&&made&&!snd.w)snd.w=water(ac,snd.m);
+    if(snd?.w){snd.w.g.gain.setTargetAtTime(WATER*(.85+.3*S.open),ac.currentTime,1.2);snd.w.F.frequency.setTargetAtTime(1200+900*S.open,ac.currentTime,.6)}
     if(snd){const L=levels(Math.min(S.energy,1.5),S.open);['low','fall','hiss'].forEach((q,j)=>snd[q].g.gain.setTargetAtTime(L[j],ac.currentTime,.1));if(!snd.next||snd.next-tl>40)snd.next=tl+2;if(tl>snd.next){if(S.open>.3)chirp(ac,snd.m,ac.currentTime+.05,.010,2800+Math.random()*800);snd.next=tl+2+Math.random()*4}if(S.open>.55&&!snd.bell){bell(ac,snd.m,ac.currentTime+.1,.018);snd.bell=1}if(S.open<.1)snd.bell=0}
     draw(tl,paint);
     if(T>4&&!document.hidden){fr++;if(dt>.024)slow++;if(fr>=90){if(slow>45&&dpr>.9){dpr*=.8;fit()}fr=slow=0}}requestAnimationFrame(frame)};
