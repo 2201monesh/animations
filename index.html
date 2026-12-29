@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Painted worlds</title>
+<meta name="description" content="Two small painted worlds you can touch: a cove at low tide and a valley in morning mist.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--paper:#F1EADB;--ink:#45434F;--soft:#6F6A70}
+html,body{margin:0;height:100%;background:var(--paper);overflow:hidden}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--paper);opacity:0;visibility:hidden;transition:opacity .7s ease,visibility 0s .7s}
+iframe.on{opacity:1;visibility:visible;transition:opacity .7s ease}
+nav{position:fixed;z-index:2;left:max(20px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;pointer-events:none}
+button{all:unset;box-sizing:border-box;width:104px;padding:8px 0;white-space:nowrap;pointer-events:auto;cursor:pointer;color:var(--soft);font:15px/1.3 Georgia,"Times New Roman",serif;text-align:center;-webkit-tap-highlight-color:transparent}
+button img{display:block;width:104px;height:80px;opacity:.5;transition:opacity .3s}
+button span{display:inline-block;padding:3px 1px 4px;background:linear-gradient(var(--ink),var(--ink)) left bottom/0 1.5px no-repeat;transition:background-size .4s ease,color .3s}
+button:hover img{opacity:.85}
+button[aria-selected=true]{color:var(--ink)}
+button[aria-selected=true] img{opacity:1}
+button[aria-selected=true] span{background-size:100% 1.5px}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:5px;border-radius:4px}
+/* no room beside the island: keep the tabs on the left, tucked under it */
+@media (max-aspect-ratio:13/10){nav{top:auto;transform:none;bottom:max(20px,env(safe-area-inset-bottom));gap:0}}
+@media (max-width:600px),(max-height:520px){button{width:88px;font-size:14px}button img{width:88px;height:68px}}
+@media (prefers-reduced-motion:reduce){iframe,iframe.on,button img,button span{transition:none}}
+</style></head><body>
+<nav role="tablist" aria-label="Choose a scene" aria-orientation="vertical">
+<button role="tab" id="tab-low-tide" aria-controls="low-tide"><img src="thumbs/low-tide.jpg" alt=""><span>Low Tide</span></button>
+<button role="tab" id="tab-morning-mist" aria-controls="morning-mist"><img src="thumbs/morning-mist.jpg" alt=""><span>Morning Mist</span></button>
+</nav>
+<iframe id="low-tide" role="tabpanel" aria-labelledby="tab-low-tide" title="Low Tide" allow="autoplay"></iframe>
+<iframe id="morning-mist" role="tabpanel" aria-labelledby="tab-morning-mist" title="Morning Mist" allow="autoplay"></iframe>
+<script>
+// To add a scene: put it in its own folder, then add one button and one iframe above.
+const tabs=[...document.querySelectorAll('[role=tab]')],panes=[...document.querySelectorAll('iframe')];
+let now=-1;
+const settle=()=>panes.forEach((p,i)=>{if(p.dataset.ready){p.classList.toggle('on',i===now);p.contentWindow.postMessage(i===now?'play':'pause','*')}});
+const show=i=>{
+  if(i===now)return;now=i;const p=panes[i];
+  tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});
+  if(p.dataset.ready)settle();
+  // first visit: the old scene stays up until the new one has loaded
+  else if(!p.src){p.onload=()=>{p.dataset.ready=1;settle()};p.src=p.id+'/index.html'}
+  history.replaceState(null,'','#'+p.id);
+};
+const fromHash=()=>Math.max(0,panes.findIndex(p=>'#'+p.id===location.hash));
+tabs.forEach((t,i)=>{
+  t.onclick=()=>show(i);
+  t.onkeydown=e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();const j=(i+d+tabs.length)%tabs.length;show(j);tabs[j].focus()};
+});
+addEventListener('hashchange',()=>show(fromHash()));
+show(fromHash());
+</script>
+</body></html>
