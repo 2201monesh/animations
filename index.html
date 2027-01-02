@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Painted worlds</title>
-<meta name="description" content="Two small painted worlds you can touch: a cove at low tide and a valley in morning mist.">
+<meta name="description" content="Three small painted worlds you can touch: a cove at low tide, a valley in morning mist and a pond under cherry blossom.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--paper:#F1EADB;--ink:#45434F;--soft:#6F6A70}
@@ -17,17 +17,19 @@ button[aria-selected=true]{color:var(--ink)}
 button[aria-selected=true] img{opacity:1}
 button[aria-selected=true] span{background-size:100% 1.5px}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:5px;border-radius:4px}
-/* no room beside the island: keep the tabs on the left, tucked under it */
-@media (max-aspect-ratio:13/10){nav{top:auto;transform:none;bottom:max(20px,env(safe-area-inset-bottom));gap:0}}
-@media (max-width:600px),(max-height:520px){button{width:88px;font-size:14px}button img{width:88px;height:68px}}
+/* no room beside the island: a row of tabs under it, clear of the sound button */
+@media (max-aspect-ratio:13/10){nav{top:auto;transform:none;bottom:max(12px,env(safe-area-inset-bottom));flex-direction:row;gap:12px}}
+@media (max-width:600px),(max-height:520px){nav{gap:4px;left:max(14px,env(safe-area-inset-left))}button{width:88px;font-size:14px}button img{width:88px;height:68px}}
 @media (prefers-reduced-motion:reduce){iframe,iframe.on,button img,button span{transition:none}}
 </style></head><body>
 <nav role="tablist" aria-label="Choose a scene" aria-orientation="vertical">
 <button role="tab" id="tab-low-tide" aria-controls="low-tide"><img src="thumbs/low-tide.jpg" alt=""><span>Low Tide</span></button>
 <button role="tab" id="tab-morning-mist" aria-controls="morning-mist"><img src="thumbs/morning-mist.jpg" alt=""><span>Morning Mist</span></button>
+<button role="tab" id="tab-petal-pond" aria-controls="petal-pond"><img src="thumbs/petal-pond.jpg" alt=""><span>Petal Pond</span></button>
 </nav>
 <iframe id="low-tide" role="tabpanel" aria-labelledby="tab-low-tide" title="Low Tide" allow="autoplay"></iframe>
 <iframe id="morning-mist" role="tabpanel" aria-labelledby="tab-morning-mist" title="Morning Mist" allow="autoplay"></iframe>
+<iframe id="petal-pond" role="tabpanel" aria-labelledby="tab-petal-pond" title="Petal Pond" allow="autoplay"></iframe>
 <script>
 // To add a scene: put it in its own folder, then add one button and one iframe above.
 const tabs=[...document.querySelectorAll('[role=tab]')],panes=[...document.querySelectorAll('iframe')];
